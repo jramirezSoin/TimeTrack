@@ -16,7 +16,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import PlainTextResponse
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
-DEFAULT_HOSTS = ("localhost", "127.0.0.1", "[::1]")
+DEFAULT_HOSTS = ("localhost", "127.0.0.1", "[::1]","192.168.100.13")
+ALLOWED_CLIENTS = ("127.0.0.1","192.168.100.138","192.168.100.151")
 
 
 def _hostname(host_header: str) -> str:
@@ -33,9 +34,14 @@ def install(app: FastAPI, token: str, allowed_hosts: tuple[str, ...] | None = No
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
+        print("CLIENT:", request.client.host)
+        print("HOST HEADER:", request.headers.get("host"))
+        print("ALLOWED HOSTS:", allowed_hosts)
         host_header = request.headers.get("host", "")
         if _hostname(host_header) not in allowed_hosts:
             return PlainTextResponse("Host no permitido.", status_code=400)
+        if request.client.host not in ALLOWED_CLIENTS:
+            return PlainTextResponse("Cliente no permitido.", status_code=403)
         if request.method not in SAFE_METHODS:
             origin = request.headers.get("origin")
             if origin and urlparse(origin).netloc.lower() != host_header.strip().lower():

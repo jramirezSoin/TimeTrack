@@ -16,7 +16,7 @@ class FakeGateway:
         self.busquedas += 1
         return self.existentes.get(incidente)
 
-    def create_bug(self, titulo, iteration):
+    def create_work_item(self, titulo, iteration, tipo=None):
         self.creados.append((titulo, iteration))
         return 555
 

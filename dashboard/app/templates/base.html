@@ -5,16 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="TimeTrack: reporte de horas, tareas y utilidades.">
   <title>{% block title %}TimeTrack{% endblock %}</title>
+  <meta name="color-scheme" content="light dark">
   <script>
     // Aplica el tema antes de pintar (evita el destello): elección guardada o preferencia del sistema.
-    (function () {
+    // <meta color-scheme> = "light dark" (seguir al sistema) o el valor fijado; app.css lo traduce a la propiedad color-scheme.
+    window.aplicarTema = function () {
       var t = null;
       try { t = localStorage.getItem("theme"); } catch (e) {}
-      if (t !== "light" && t !== "dark") {
-        t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-      }
+      var fijado = t === "light" || t === "dark";
+      if (!fijado) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
       document.documentElement.setAttribute("data-bs-theme", t);
-    })();
+      document.querySelector('meta[name="color-scheme"]').setAttribute("content", fijado ? t : "light dark");
+      return t;
+    };
+    window.aplicarTema();
   </script>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#eef2f6" media="(prefers-color-scheme: light)">
@@ -25,7 +29,7 @@
   <link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
   <link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap.min.css">
   <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="/static/app.css?v=1.0.5">
+  <link rel="stylesheet" href="/static/app.css?v=1.0.16">
   <script src="/static/vendor/htmx/htmx.min.js" defer></script>
   <script src="/static/vendor/bootstrap/bootstrap.bundle.min.js" defer></script>
 </head>
@@ -43,10 +47,22 @@
           <li class="nav-item">
             <a class="nav-link{% if request.url.path == '/' %} active{% endif %}" href="/"{% if request.url.path == '/' %} aria-current="page"{% endif %}><i class="bi bi-house" aria-hidden="true"></i>Inicio</a>
           </li>
-          {% for m in modules %}
-          <li class="nav-item">
-            <a class="nav-link{% if request.url.path.startswith('/' ~ m.name ~ '/') or request.url.path == '/' ~ m.name %} active{% endif %}"
-               href="/{{ m.name }}/"{% if request.url.path.startswith('/' ~ m.name ~ '/') or request.url.path == '/' ~ m.name %} aria-current="page"{% endif %}><i class="bi {{ m.icon }}" aria-hidden="true"></i>{{ m.title }}</a>
+          {% for grupo, titulo, icono in [('trabajo', 'Trabajo', 'bi-briefcase'), ('personal', 'Personal', 'bi-person')] %}
+          {% set ns = namespace(activo=false, total=0) %}
+          {% for m in modules if m.grupo == grupo %}
+            {% set ns.total = ns.total + 1 %}
+            {% if request.url.path.startswith('/' ~ m.name ~ '/') or request.url.path == '/' ~ m.name %}{% set ns.activo = true %}{% endif %}
+          {% endfor %}
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle{% if ns.activo %} active{% endif %}" href="#" role="button"
+               data-bs-toggle="dropdown" aria-expanded="false"><i class="bi {{ icono }}" aria-hidden="true"></i>{{ titulo }}</a>
+            <ul class="dropdown-menu">
+              {% for m in modules if m.grupo == grupo %}
+              {% set activo = request.url.path.startswith('/' ~ m.name ~ '/') or request.url.path == '/' ~ m.name %}
+              <li><a class="dropdown-item{% if activo %} active{% endif %}" href="/{{ m.name }}/"{% if activo %} aria-current="page"{% endif %}><i class="bi {{ m.icon }}" aria-hidden="true"></i>{{ m.title }}</a></li>
+              {% endfor %}
+              {% if not ns.total %}<li><span class="dropdown-item disabled">Sin elementos todavía</span></li>{% endif %}
+            </ul>
           </li>
           {% endfor %}
         </ul>
@@ -66,14 +82,33 @@
 
   <script>
     document.querySelector("[data-theme-toggle]").addEventListener("click", function () {
+      // Alterna al opuesto de lo que se ve. Si coincide con el sistema se borra el valor guardado (no se fija
+      // contra futuros cambios del SO); si difiere, se guarda.
       var next = document.documentElement.getAttribute("data-bs-theme") === "dark" ? "light" : "dark";
-      document.documentElement.setAttribute("data-bs-theme", next);
-      try { localStorage.setItem("theme", next); } catch (e) {}
-      // La barra de la ventana instalada sigue el tema elegido a mano (no solo el del sistema).
-      document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
-        m.setAttribute("content", next === "dark" ? "#0b1f26" : "#eef2f6"); m.removeAttribute("media");
-      });
+      var sistema = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      try {
+        if (next === sistema) localStorage.removeItem("theme"); else localStorage.setItem("theme", next);
+      } catch (e) {}
+      aplicarTema();
+      sincronizarBarra();
     });
+    // La barra de la ventana instalada sigue el tema elegido a mano (no solo el del sistema).
+    function sincronizarBarra() {
+      var fijado = null;
+      try { fijado = localStorage.getItem("theme"); } catch (e) {}
+      document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+        if (fijado === "dark" || fijado === "light") {
+          m.setAttribute("content", fijado === "dark" ? "#0b1f26" : "#eef2f6"); m.removeAttribute("media");
+        }
+      });
+    }
+    sincronizarBarra();
+    // Cambio de tema en otra pestaña.
+    window.addEventListener("storage", function (e) {
+      if (e.key === "theme" || e.key === null) { aplicarTema(); sincronizarBarra(); }
+    });
+    // Sin valor fijado, seguir al sistema si cambia en vivo.
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { aplicarTema(); });
     // htmx no muestra las respuestas 4xx/5xx: avisamos (p. ej. rechazos de seguridad).
     // Anuncio para lectores de pantalla (región aria-live oculta). Se vacía primero para que un texto repetido se vuelva a leer.
     window.anunciar = function (texto) {
@@ -102,6 +137,66 @@
       window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
     }
   </script>
+
+  <script>
+document.addEventListener('DOMContentLoaded', () => {
+  const tabla = document.querySelector('table');
+
+  const formato = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+
+  // Convierte "1,484,271.50" o "1484271.5" en número
+  const aNumero = (texto) => {
+    const n = parseFloat(String(texto).replace(/[^\d.-]/g, ''));
+    return isNaN(n) ? 0 : n;
+  };
+
+  function mostrarInput(span) {
+    const input = span.previousElementSibling;
+    input.dataset.original = input.value; // para poder cancelar con Esc
+    span.hidden = true;
+    input.hidden = false;
+    input.focus();
+    input.select();
+  }
+
+  function mostrarSpan(input, cancelar = false) {
+    const span = input.nextElementSibling;
+    if (cancelar) input.value = input.dataset.original;
+
+    const valor = aNumero(input.value);
+    input.value = valor;                       // valor limpio para el form
+    span.textContent = '₡' + formato.format(valor);
+
+    input.hidden = true;
+    span.hidden = false;
+  }
+
+  // Clic en el span → mostrar input
+  tabla.addEventListener('click', (e) => {
+    const span = e.target.closest('.campo-datos + span');
+    if (span) mostrarInput(span);
+  });
+
+  // Al perder el foco (clic en otra fila o en cualquier lugar) → volver al span
+  tabla.addEventListener('focusout', (e) => {
+    if (e.target.matches('.campo-datos')) mostrarSpan(e.target);
+  });
+
+  // Enter guarda, Escape cancela
+  tabla.addEventListener('keydown', (e) => {
+    if (!e.target.matches('.campo-datos')) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.target.blur();
+    } else if (e.key === 'Escape') {
+      mostrarSpan(e.target, true);
+    }
+  });
+});
+</script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -1,0 +1,32 @@
+{% if error %}
+<div class="alert alert-warning py-2" role="alert"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ error }}</div>
+{% else %}
+<p class="mb-3">{{ r.resumen }}</p>
+
+{% for a in r.advertencias %}
+<div class="alert alert-light border py-2"><i class="bi bi-stars me-1" aria-hidden="true"></i><strong>La IA advierte:</strong> {{ a }}</div>
+{% endfor %}
+{% for v in r.verificaciones %}
+<div class="alert alert-warning py-2"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i><strong>Verifique:</strong> {{ v }}</div>
+{% endfor %}
+
+<ol class="list-unstyled mb-0 ia-recomendaciones">
+  {% for x in r.recomendaciones %}
+  <li>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+      <span class="badge ia-prioridad ia-{{ x.prioridad }}">Prioridad {{ x.prioridad }}</span>
+      <h3 class="h6 fw-semibold mb-0">{{ x.titulo }}</h3>
+    </div>
+    <p class="mb-1">{{ x.detalle }}</p>
+    <p class="meta mb-0"><i class="bi bi-graph-up me-1" aria-hidden="true"></i>Se basa en: {{ x.base }}</p>
+  </li>
+  {% endfor %}
+</ol>
+<p class="meta mt-3 mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>La IA puede equivocarse: revise las cifras antes de decidir.</p>
+{% endif %}
+{% if log %}
+<details class="mt-3"><summary class="meta">Registro</summary>
+  <pre class="log">{% for l in log %}{{ l }}
+{% endfor %}</pre>
+</details>
+{% endif %}

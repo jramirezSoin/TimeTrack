@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Focus Timer · TimeTrack{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Focus Timer</h1>
+  <p>Bloques de enfoque con pausas guiadas (técnica Pomodoro)</p>
+</div>
+
+<div id="focus" class="row g-3" data-fase="foco">
+  <section class="col-lg-7" aria-labelledby="focus-fase">
+    <div class="card h-100"><div class="card-body text-center py-5">
+      <h2 id="focus-fase" class="h6 section-label mb-2">Foco</h2>
+      <div id="focus-tiempo" class="focus-tiempo" role="timer" aria-live="off">25:00</div>
+      <ol id="focus-ciclos" class="focus-ciclos" aria-label="Ciclos de la ronda">
+        <li></li><li></li><li></li><li></li>
+      </ol>
+      <p id="focus-sugerencia" class="focus-sugerencia meta" aria-live="polite">Elige una tarea y concéntrate solo en ella.</p>
+      <div class="d-flex justify-content-center gap-2 flex-wrap">
+        <button type="button" id="focus-iniciar" class="btn btn-primary">
+          <i class="bi bi-play-fill" aria-hidden="true"></i> <span>Iniciar</span>
+        </button>
+        <button type="button" id="focus-saltar" class="btn btn-outline-secondary">
+          <i class="bi bi-skip-forward-fill" aria-hidden="true"></i> Saltar
+        </button>
+        <button type="button" id="focus-reiniciar" class="btn btn-outline-secondary">
+          <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reiniciar
+        </button>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="col-lg-5" aria-labelledby="focus-ajustes">
+    <div class="card h-100"><div class="card-body">
+      <h2 id="focus-ajustes" class="h6 fw-semibold mb-3"><i class="bi bi-sliders me-1" aria-hidden="true"></i>Duraciones (minutos)</h2>
+      <div class="mb-3">
+        <label for="focus-min-foco" class="form-label fw-semibold">Foco</label>
+        <input type="number" id="focus-min-foco" class="form-control" min="1" max="180" value="25" inputmode="numeric">
+      </div>
+      <div class="mb-3">
+        <label for="focus-min-corta" class="form-label fw-semibold">Pausa corta</label>
+        <input type="number" id="focus-min-corta" class="form-control" min="1" max="60" value="5" inputmode="numeric">
+      </div>
+      <div class="mb-3">
+        <label for="focus-min-larga" class="form-label fw-semibold">Pausa larga (cada 4 focos)</label>
+        <input type="number" id="focus-min-larga" class="form-control" min="1" max="120" value="15" inputmode="numeric">
+      </div>
+      <p class="meta mb-0">Al terminar cada bloque suena un tono suave. Los cambios se aplican al siguiente bloque.</p>
+    </div></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/focus.js" defer></script>
+{% endblock %}

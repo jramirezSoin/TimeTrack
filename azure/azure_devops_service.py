@@ -448,16 +448,28 @@ def upsert_child_task(parent_id, task):
     print(f"✅ {existing['id']} actualizada: total {horas} h")
     return existing["id"], "actualizada"
 
-def create_parent_task(parent=None):
-    """Crea el Bug padre. Si no se pasa `parent`, lee parent_task.json (modo manual).
+def update_work_item_state(work_item_id, state, dev_date=None):
+    """Cambia el estado (System.State) de un work item. `dev_date` ('2026-11-27T20:18:00Z') agrega Custom.DevDate."""
+    body = []
+    add_field(body, "System.State", state)
+    add_field(body, "Custom.DevDate", dev_date)
+    url = f"{AZURE_ENDPOINT}/_apis/wit/workitems/{work_item_id}?api-version=7.1"
+    ado_patch_fetch(url, body, method="PATCH")
+    print(f"✅ {work_item_id} -> {state}")
+
+def create_parent_task(parent=None, work_item_type=None):
+    """Crea la tarea padre: Bug (por defecto) o User Story. Si no se pasa `parent`, lee parent_task.json.
 
     parent: dict con title y opcionalmente assignedTo, description, fields, iteration.
+    work_item_type: "Bug" o "User Story". La User Story no lleva Activity ni Sistema y sí Custom.DevelopmentBY
+    (el mismo valor que System.AssignedTo).
     """
     if parent is None:
         with open(BASE_DIR / "parent_task.json", encoding="utf-8") as f:
             parent = json.load(f)["parent"]
     print(f"Creando: {parent.get('title')}")
-    work_item_type = WORK_ITEM_TYPE
+    work_item_type = work_item_type or WORK_ITEM_TYPE
+    es_historia = work_item_type == "User Story"
     url = (
         f"{AZURE_ENDPOINT}/_apis/wit/workitems/"
         f"${quote(work_item_type)}?api-version=7.1"
@@ -468,13 +480,17 @@ def create_parent_task(parent=None):
     add_field(body, "System.AreaPath", AREA)
     add_field(body, "System.IterationPath", parent.get("iteration") or get_iteration())
     add_field(body, "System.AssignedTo", parent.get("assignedTo"))
+    add_field(body, "Custom.Sistema", config["sistema"])
     if parent.get("description"):
         add_field(body, "System.Description", f"<div>{parent['description']}</div>")
-    add_field(body, "Microsoft.VSTS.Common.Activity", config["activity"])
-    #add_field(body, "Microsoft.VSTS.Scheduling.OriginalEstimate", parent.get("originalEstimate"))
-    #add_field(body, "Microsoft.VSTS.Scheduling.RemainingWork", parent.get("remaining"))
-    #add_field(body, "Microsoft.VSTS.Scheduling.CompletedWork", parent.get("completed"))
-    add_field(body, "Custom.Sistema", config["sistema"])
+    if es_historia:
+        add_field(body, "Custom.DevelopmentBY", parent.get("assignedTo"))
+    else:
+        add_field(body, "Microsoft.VSTS.Common.Activity", config["activity"])
+        #add_field(body, "Microsoft.VSTS.Scheduling.OriginalEstimate", parent.get("originalEstimate"))
+        #add_field(body, "Microsoft.VSTS.Scheduling.RemainingWork", parent.get("remaining"))
+        #add_field(body, "Microsoft.VSTS.Scheduling.CompletedWork", parent.get("completed"))
+        
 
     # Campos requeridos por el tipo (p.ej. Bug): Severity, Priority_B, etc.
     # Se definen en parent_task.json como "fields": {"<referenceName>": valor}

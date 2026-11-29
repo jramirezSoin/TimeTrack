@@ -1,13 +1,13 @@
 """Tareas personales de la semana (solo locales): pendiente -> en proceso -> entregada -> cerrada.
 
 Si una tarea indica un incidente, se vincula con su Bug padre de Azure reutilizando
-`resolve_incident` (catálogo -> Azure -> crear el Bug). La red se inyecta, igual que en el pipeline.
+`resolve_incident` (catálogo -> Azure -> crear el Bug o la User Story según el prefijo). La red se inyecta, igual que en el pipeline.
 """
 from __future__ import annotations
 
 import json
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Callable
@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 from .catalog import Catalog
 from .ledger import write_json_atomic
 from .resolver import Gateway, resolve_incident
+from .tipos import Tipo, normalizar, tipo_de
 
 DEFAULT_PATH = Path(__file__).resolve().parent.parent / "data" / "tareas.json"
 _SEMANA_RE = re.compile(r"^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$")
@@ -27,6 +28,26 @@ class Estado(str, Enum):
     EN_PROCESO = "en_proceso"
     ENTREGADA = "entregada"
     CERRADA = "cerrada"
+
+
+_ESTADO_AZURE = {
+    Estado.PENDIENTE: (["New"], ["New"]),
+    Estado.EN_PROCESO: (["Approved","Development"], ["Refinement","Ready","Development"]),
+    Estado.ENTREGADA: (["Fixed"], ["Testing"]),
+    Estado.CERRADA: (["Closed"], [None]),        # una User Story cerrada no cambia de estado en Azure
+}
+ESTADO_CON_FECHA = "Testing"                 # al pasar a este estado se agrega Custom.DevDate
+
+
+def estado_azure(tipo: Tipo, estado: Estado) -> str | None:
+    """Estado del work item en Azure para una columna: (Bug, User Story). None = no se modifica."""
+    bug, historia = _ESTADO_AZURE[Estado(estado)]
+    return historia if tipo is Tipo.HISTORIA else bug
+
+
+def ahora_utc() -> str:
+    """Fecha y hora UTC como la espera Custom.DevDate, p. ej. '2026-11-27T20:18:00Z'."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def semana_de(fecha: date | None = None) -> str:
@@ -72,9 +93,14 @@ class Tarea(BaseModel):
     @field_validator("incidente", mode="before")
     @classmethod
     def _incidente(cls, v):
-        if v is None:
+        if v is None or not str(v).strip():
             return None
-        return str(v).strip() or None
+        return normalizar(str(v))
+
+    @property
+    def tipo(self) -> Tipo | None:
+        """Tipo derivado del identificador (no se guarda); None si la tarea no tiene incidente."""
+        return tipo_de(self.incidente) if self.incidente else None
 
     @field_validator("semana")
     @classmethod
@@ -142,6 +168,11 @@ class TaskStore:
     ) -> Tarea:
         """Crea la tarea. Con incidente resuelve (o crea, con el título de la tarea) su Bug padre antes de guardar."""
         ahora = _ahora()
+        if incidente and incidente.strip():
+            try:
+                incidente = normalizar(incidente)    # mensaje claro en vez del error de validación de pydantic
+            except ValueError as e:
+                raise TareaError(str(e)) from None
         tarea = Tarea(
             id=self._siguiente, titulo=titulo, incidente=incidente, notas=notas,
             semana=semana or semana_de(), creada=ahora, actualizada=ahora,
@@ -158,9 +189,20 @@ class TaskStore:
         self._guardar()
         return tarea.model_copy()
 
-    def mover(self, id: int, estado: Estado) -> Tarea:
+    def mover(self, id: int, estado: Estado, *, gateway: Gateway | None = None) -> Tarea:
+        """Cambia el estado. Con `gateway` y un work item vinculado, lo refleja antes en Azure: si falla,
+        la tarea no se mueve. Sin gateway o sin azure_id es solo local."""
         t = self.obtener(id)
-        t.estado = Estado(estado)
+        nuevo = Estado(estado)
+        if gateway is not None and t.azure_id and nuevo != t.estado:
+            estado_azs = estado_azure(t.tipo, nuevo)
+            for estado_az in estado_azs:
+                if estado_az is not None:
+                    try:
+                        gateway.update_state(t.azure_id, estado_az,dev_date=ahora_utc() if estado_az == ESTADO_CON_FECHA else None)
+                    except Exception as e:
+                        raise TareaError(f"No se pudo actualizar el estado en Azure ({estado_az}): {e}") from e
+        t.estado = nuevo
         t.actualizada = _ahora()
         self._guardar()
         return t.model_copy()

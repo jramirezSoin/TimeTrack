@@ -1,0 +1,26 @@
+<div id="notas-tablero" class="nota-tablero" data-total="{{ notas|length }}">
+  {% if error %}
+  <div class="alert alert-warning nota-aviso" role="alert"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ error }}</div>
+  {% endif %}
+  {% for n in notas %}
+  <article class="nota nota-{{ n.color }}" data-id="{{ n.id }}" tabindex="-1"
+           style="--x: {{ n.x }}; --y: {{ n.y }}; --tilt: {{ [-2.2, 1.4, -0.8, 2.0, -1.5][n.id % 5] }}deg">
+    <div class="postit-texto">{{ n.texto }}</div>
+    <div class="nota-acciones">
+      <span class="nota-colores" role="group" aria-label="Color de la nota">
+        {% for c in colores %}
+        <button type="button" class="nota-punto nota-{{ c }}{% if c == n.color %} actual{% endif %}"
+                title="{{ etiquetas[c] }}" aria-label="Color {{ etiquetas[c] }}"{% if c == n.color %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %}
+                hx-post="/notas/{{ n.id }}/color" hx-vals='{"color": "{{ c }}"}'
+                hx-target="#notas-tablero" hx-swap="outerHTML"></button>
+        {% endfor %}
+      </span>
+      <button type="button" class="postit-btn" title="Borrar nota" aria-label="Borrar nota"
+              hx-post="/notas/{{ n.id }}/borrar" hx-target="#notas-tablero" hx-swap="outerHTML"><i class="bi bi-trash" aria-hidden="true"></i></button>
+    </div>
+  </article>
+  {% endfor %}
+  {% if not notas and not error %}
+  <p class="columna-vacia nota-vacia">Aún no hay notas. Escriba una arriba y péguela.</p>
+  {% endif %}
+</div>

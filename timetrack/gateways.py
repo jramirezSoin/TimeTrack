@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from .sprint import agrupar_por_padre, elegir_iteracion, parse_sprint, totales
+from .tipos import Tipo
 
 _ROOT = Path(__file__).resolve().parent.parent
 _AZURE_DIR = _ROOT / "azure"
@@ -32,10 +33,15 @@ class AzureGateway:
         ids = self._svc.find_work_item(incidente, quiet=True)
         return ids[0] if ids else None
 
-    def create_bug(self, titulo: str, iteration: str | None) -> int:
+    def create_work_item(self, titulo: str, iteration: str | None, tipo: Tipo) -> int:
+        """Crea la tarea padre: Bug (incidente, solicitud) o User Story (historia de usuario)."""
         # Valores por defecto (assignedTo, campos requeridos) salen de parent_task.json.
         base = json.loads((_AZURE_DIR / "parent_task.json").read_text(encoding="utf-8"))["parent"]
-        return self._svc.create_parent_task({**base, "title": titulo, "iteration": iteration})
+        return self._svc.create_parent_task({**base, "title": titulo, "iteration": iteration},
+                                            work_item_type=tipo.work_item_type)
+
+    def update_state(self, azure_id: int, state: str, dev_date: str | None = None) -> None:
+        self._svc.update_work_item_state(azure_id, state, dev_date)
 
     def sprint_tasks(self, sprint) -> dict:
         """Mis Tasks de un sprint (número, o año.número) agrupadas por su padre, con horas y estado."""

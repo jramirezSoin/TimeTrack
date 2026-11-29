@@ -26,6 +26,7 @@ def build_siges_days(plan: Plan, iteration_for: Callable) -> list[dict]:
         tareas = []
         for act in dia.actividades:
             comentario = f"{act.incidente} - {act.descripcion}" if act.incidente else act.descripcion
+            #comentario = act.descripcion
             tareas.append({
                 "id": SIGES_TASK_ID,
                 "incident": act.incidente or "",

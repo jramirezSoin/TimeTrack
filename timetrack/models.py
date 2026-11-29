@@ -5,11 +5,13 @@ from datetime import date
 
 from pydantic import BaseModel, Field, field_validator
 
+from .tipos import normalizar
+
 
 class Actividad(BaseModel):
     descripcion: str = Field(min_length=1)
     horas: float = Field(gt=0)
-    # Número de incidente (ej. "100001273"). None = "Fuera de incidente".
+    # Identificador del incidente, solicitud o HU (ej. "100001273", "SS100001541", "HU217241"). None = "Fuera de incidente".
     incidente: str | None = None
 
     @field_validator("incidente", mode="before")
@@ -17,7 +19,7 @@ class Actividad(BaseModel):
     def _limpiar_incidente(cls, v):
         if v is None:
             return None
-        v = str(v).strip()
+        v = normalizar(str(v), estricto=False)   # el modelo puede devolver otros formatos: no se rechazan aquí
         return v or None
 
 

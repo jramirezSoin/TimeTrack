@@ -17,6 +17,7 @@ class Module:
     description: str
     router: APIRouter
     icon: str = "bi-app"            # clase de Bootstrap Icons (menú y tarjeta de la portada)
+    grupo: str = "trabajo"          # menú superior: "trabajo" | "personal"
     templates_dir: Path | None = None
     summary: Callable[[], list[str]] | None = None  # líneas para la tarjeta de la portada
 

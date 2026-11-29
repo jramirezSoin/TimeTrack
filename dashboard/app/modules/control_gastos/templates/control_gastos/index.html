@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Control de Gastos · TimeTrack{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Control de Gastos</h1>
+  <p>Proyección de los próximos 12 meses a partir de su salario neto, ingresos adicionales y gastos.</p>
+</div>
+{% include "control_gastos/_panel.html" %}
+{% include "control_gastos/_ia_tarjeta.html" %}
+{% endblock %}

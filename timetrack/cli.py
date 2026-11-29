@@ -18,6 +18,7 @@ from .gateways import AzureGateway, SigesGateway
 from .ledger import Ledger
 from .models import Plan
 from .pipeline import run
+from .tipos import tipo_de
 from .validate import PlanError
 
 
@@ -63,7 +64,7 @@ def main(argv=None) -> int:
             siges=SigesGateway(),
             apply=args.apply,
             cerrar_dia=args.cerrar_dia,
-            ask_title=lambda inc: input(f"Título para el Bug del incidente {inc}: "),
+            ask_title=lambda inc: input(f"Título para crear {tipo_de(inc).work_item_type} de {inc}: "),
             confirm=confirm,
         )
     except PlanError as e:

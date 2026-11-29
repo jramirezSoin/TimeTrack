@@ -5,6 +5,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse
 
 from ...jobs import JobStore
+from ..tareas import router as tareas_router  # se lee `tareas_router.service` en cada llamada (inyectable en tests)
 from .service import HorasService
 
 router = APIRouter()
@@ -24,6 +25,16 @@ def _error(request: Request, message: str) -> HTMLResponse:
 @router.get("/", response_class=HTMLResponse)
 def index(request: Request):
     return render(request, "horas/index.html")
+
+
+@router.get("/panel-tareas", response_class=HTMLResponse)
+def panel_tareas(request: Request):
+    """Fragmento de solo lectura con las tareas abiertas, para consultar el incidente/HU al reportar."""
+    try:
+        tablero = tareas_router.service.tablero()
+    except Exception as e:  # el panel es una ayuda: un fallo no debe romper la pantalla
+        return render(request, "horas/_panel_tareas.html", tablero=None, columnas=[], error=str(e) or e.__class__.__name__)
+    return render(request, "horas/_panel_tareas.html", tablero=tablero, columnas=tareas_router.COLUMNAS, error=None)
 
 
 @router.post("/interpretar", response_class=HTMLResponse)
@@ -66,7 +77,7 @@ async def enviar(request: Request):
     titles = {inc: str(form.get(f"titulo__{inc}", "")).strip() for inc in preview.new_incidents}
     faltan = [inc for inc, t in titles.items() if not t]
     if faltan:
-        return _error(request, "Falta el título del Bug para: " + ", ".join(faltan))
+        return _error(request, "Falta el título para crear en Azure: " + ", ".join(faltan))
 
     preview = service.take_preview(pid)  # se consume: no se puede enviar dos veces
     if preview is None:

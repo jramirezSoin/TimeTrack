@@ -1,0 +1,173 @@
+<div id="panel-gastos">
+  <div aria-live="polite">
+    {% if error %}<div class="alert alert-warning py-2" role="alert"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ error }}</div>{% endif %}
+  </div>
+
+  {% if not tiene_salario %}
+  <div class="alert alert-light border py-2" role="note"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Aún no hay salario guardado: la proyección parte de ₡0. Escríbalo en <a href="/finanzas/">Finanzas</a>.</div>
+  {% endif %}
+
+  <dl class="row g-3 mb-4 gx-3 resumen-gastos">
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-3">
+      <dt class="meta">Salario neto mensual</dt><dd class="h5 mb-0">{{ neto|colones }}</dd>
+      <a class="small" href="/finanzas/">Editar en Finanzas</a></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-3">
+      <dt class="meta">Ingresos de {{ etiqueta(actual.mes) }}</dt><dd class="h5 mb-0">{{ actual.ingresos|colones }}</dd></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-3">
+      <dt class="meta">Gastos de {{ etiqueta(actual.mes) }}</dt><dd class="h5 mb-0">{{ actual.gastos|colones }}</dd></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-3">
+      <dt class="meta">Saldo de {{ etiqueta(actual.mes) }}</dt><dd class="h5 mb-0">{{ actual.saldo|colones }}</dd></div></div></div>
+  </dl>
+
+  <div class="row g-3 mb-4">
+    <section class="col-lg-6" aria-labelledby="t-ingreso">
+      <form class="card h-100" hx-post="/gastos/ingresos" hx-target="#panel-gastos" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]" autocomplete="off">
+        <div class="card-body">
+          <h2 id="t-ingreso" class="h6 fw-semibold mb-3"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Agregar ingreso adicional</h2>
+          <div class="mb-3">
+            <label for="i-desc" class="form-label fw-semibold">Descripción</label>
+            <input type="text" id="i-desc" name="descripcion" maxlength="60" class="form-control" value="{{ fi.descripcion }}" required>
+          </div>
+          <div class="d-flex flex-wrap gap-3 mb-3">
+            <div style="flex:1 1 10rem">
+              <label for="i-monto" class="form-label fw-semibold">Monto</label>
+              <div class="input-group"><span class="input-group-text">₡</span>
+                <input type="text" inputmode="decimal" id="i-monto" name="monto" class="form-control campo-datos" placeholder="0.00" value="{{ fi.monto }}" required></div>
+            </div>
+            <div style="flex:1 1 10rem">
+              <label for="i-mes" class="form-label fw-semibold">Mes</label>
+              <input type="month" id="i-mes" name="mes" class="form-control" value="{{ fi.mes or hoy }}" required>
+            </div>
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="i-rec" name="recurrente" value="1"{% if fi.recurrente %} checked{% endif %}>
+            <label class="form-check-label" for="i-rec">Se repite cada mes (desde el mes indicado)</label>
+          </div>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>Agregar ingreso</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="col-lg-6" aria-labelledby="t-gasto">
+      <form class="card h-100" hx-post="/gastos/gastos" hx-target="#panel-gastos" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]" autocomplete="off">
+        <div class="card-body">
+          <h2 id="t-gasto" class="h6 fw-semibold mb-3"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i>Agregar gasto</h2>
+          <div class="mb-3">
+            <label for="g-desc" class="form-label fw-semibold">Descripción</label>
+            <input type="text" id="g-desc" name="descripcion" maxlength="60" class="form-control inverse" value="{{ fg.descripcion }}" required>
+          </div>
+          <div class="d-flex flex-wrap gap-3 mb-3">
+            <div style="flex:1 1 9rem">
+              <label for="g-monto" class="form-label fw-semibold">Monto mensual</label>
+              <div class="input-group"><span class="input-group-text">₡</span>
+                <input type="text" inputmode="decimal" id="g-monto" name="monto" class="form-control campo-datos inverse" placeholder="0.00" value="{{ fg.monto }}" required></div>
+            </div>
+            <div style="flex:1 1 9rem">
+              <label for="g-desde" class="form-label fw-semibold">Desde</label>
+              <input type="month" id="g-desde" name="desde" class="form-control inverse" value="{{ fg.desde or hoy }}" required>
+            </div>
+            <div style="flex:1 1 9rem">
+              <label for="g-meses" class="form-label fw-semibold">Cantidad de meses</label>
+              <input type="number" id="g-meses" name="meses" min="1" max="120" class="form-control inverse" placeholder="Fijo" value="{{ fg.meses }}">
+            </div>
+          </div>
+          <div class="form-text mb-3">Deje «Cantidad de meses» vacío para un gasto fijo que no termina.</div>
+          <button type="submit" class="btn btn-primary inverse"><i class="bi bi-plus-lg" aria-hidden="true"></i>Agregar gasto</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <section class="col-lg-6" aria-labelledby="t-l-ing">
+      <div class="card h-100"><div class="card-body">
+        <h2 id="t-l-ing" class="h6 fw-semibold mb-3">Ingresos adicionales</h2>
+        {% if not control.ingresos %}<p class="meta mb-0">Todavía no hay ingresos adicionales.</p>{% endif %}
+        <ul class="list-unstyled mb-0 lista-gastos" tabindex="0" role="region" aria-label="Lista de ingresos adicionales (desplazable)">
+          {% for x in control.ingresos %}
+          <li>
+            <div class="flex-grow-1">
+              <div class="fw-semibold">{{ x.descripcion }}</div>
+              <div class="meta">{% if x.recurrente %}Cada mes desde {{ etiqueta(x.mes) }}{% else %}Solo en {{ etiqueta(x.mes) }}{% endif %}</div>
+            </div>
+            <div class="dato">{{ x.monto|colones }}</div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" hx-post="/gastos/ingresos/{{ x.id }}/eliminar"
+                    hx-target="#panel-gastos" hx-swap="outerHTML" aria-label="Eliminar {{ x.descripcion }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+          </li>
+          {% endfor %}
+        </ul>
+      </div></div>
+    </section>
+
+    <section class="col-lg-6" aria-labelledby="t-l-gas">
+      <div class="card h-100"><div class="card-body">
+        <h2 id="t-l-gas" class="h6 fw-semibold mb-3">Gastos</h2>
+        {% if not control.gastos %}<p class="meta mb-0">Todavía no hay gastos.</p>{% endif %}
+        <ul class="list-unstyled mb-0 lista-gastos" tabindex="0" role="region" aria-label="Lista de gastos (desplazable)">
+          {% for x in control.gastos %}
+          {% set r = restantes(x) %}
+          <li>
+            <div class="flex-grow-1">
+              <div class="fw-semibold">{{ x.descripcion }}</div>
+              <div class="meta">
+                {% if x.meses is none %}Fijo desde {{ etiqueta(x.desde) }}
+                {% elif r == 0 %}Terminado ({{ x.meses }} meses desde {{ etiqueta(x.desde) }})
+                {% else %}{{ x.meses }} meses desde {{ etiqueta(x.desde) }} · {{ r }} {{ 'cuota restante' if r == 1 else 'cuotas restantes' }}{% endif %}
+              </div>
+            </div>
+            <div class="dato">{{ x.monto|colones }}</div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" hx-post="/gastos/gastos/{{ x.id }}/eliminar"
+                    hx-target="#panel-gastos" hx-swap="outerHTML" aria-label="Eliminar {{ x.descripcion }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+          </li>
+          {% endfor %}
+        </ul>
+      </div></div>
+    </section>
+  </div>
+
+  <section class="card mb-4" aria-labelledby="t-graf">
+    <div class="card-body">
+      <h2 id="t-graf" class="h6 fw-semibold mb-2">Ingresos y gastos por mes</h2>
+      <ul class="graf-leyenda list-unstyled" aria-label="Leyenda">
+        <li><span class="graf-clave graf-ing" aria-hidden="true"></span>Ingresos</li>
+        <li><span class="graf-clave graf-gas" aria-hidden="true"></span>Gastos</li>
+      </ul>
+      {{ g_mensual }}
+    </div>
+  </section>
+
+  <section class="card mb-4" aria-labelledby="t-linea">
+    <div class="card-body">
+      <h2 id="t-linea" class="h6 fw-semibold mb-2">Saldo acumulado proyectado a 12 meses</h2>
+      {{ g_linea }}
+    </div>
+  </section>
+
+  {% if g_gastos %}
+  <section class="card mb-4" aria-labelledby="t-graf2">
+    <div class="card-body">
+      <h2 id="t-graf2" class="h6 fw-semibold mb-2">Gastos de {{ etiqueta(actual.mes) }} por concepto</h2>
+      {{ g_gastos }}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="card mb-4" aria-labelledby="t-proy">
+    <div class="card-body">
+      <h2 id="t-proy" class="h6 fw-semibold mb-3">Proyección de 12 meses</h2>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th scope="col">Mes</th><th scope="col" class="text-end">Ingresos</th><th scope="col" class="text-end">Gastos</th>
+            <th scope="col" class="text-end">Saldo</th><th scope="col" class="text-end">Acumulado</th></tr></thead>
+          <tbody>
+            {% for f in proy %}
+            <tr><th scope="row" class="fw-normal">{{ etiqueta(f.mes) }}</th>
+              <td class="text-end dato">{{ f.ingresos|colones }}</td><td class="text-end dato">{{ f.gastos|colones }}</td>
+              <td class="text-end dato fw-semibold">{{ f.saldo|colones }}</td><td class="text-end dato">{{ f.acumulado|colones }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>

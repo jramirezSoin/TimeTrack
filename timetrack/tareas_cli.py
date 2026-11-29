@@ -2,7 +2,7 @@
 
 Tareas personales de la semana (locales, en data/tareas.json):
   nueva "título" [--incidente N] [--semana 2026-W45] [--notas TXT]
-  mover ID {pendiente,en_proceso,entregada,cerrada}
+  mover ID {pendiente,en_proceso,entregada,cerrada}   (con work item en Azure, también cambia su estado)
   listar [--semana 2026-W45 | --todas] [--estado ESTADO]
   resumen [--semana 2026-W45 | --todas]
   editar ID [--titulo T] [--semana S] [--notas N]
@@ -27,7 +27,7 @@ _ETIQUETA = {
 
 
 def _linea(t: Tarea) -> str:
-    inc = f" [{t.incidente}]" if t.incidente else ""
+    inc = f" [{t.tipo.etiqueta}: {t.incidente}]" if t.incidente else ""
     az = f" (Azure {t.azure_id})" if t.azure_id else ""
     return f"  #{t.id}{inc} {t.titulo}{az}"
 
@@ -83,7 +83,12 @@ def main(argv=None, store: TaskStore | None = None, azure=None, ask_title=None) 
                             notas=args.notas, **kw)
             print(f"Creada #{t.id} en {t.semana}." + (f" Padre Azure: {t.azure_id}" if t.azure_id else ""))
         elif args.cmd == "mover":
-            t = store.mover(args.id, Estado(args.estado))
+            if store.obtener(args.id).azure_id:       # solo las vinculadas a Azure sincronizan su estado
+                from .gateways import AzureGateway
+                azure = azure or AzureGateway()
+            else:
+                azure = None
+            t = store.mover(args.id, Estado(args.estado), gateway=azure)
             print(f"#{t.id} -> {t.estado.value}")
         elif args.cmd == "listar":
             tareas = store.listar(semana=semana, estado=Estado(args.estado) if args.estado else None)

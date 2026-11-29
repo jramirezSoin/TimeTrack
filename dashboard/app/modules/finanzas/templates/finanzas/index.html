@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Finanzas · TimeTrack{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Finanzas</h1>
+  <p>Salario neto, aguinaldo y salario con extras</p>
+</div>
+
+<form hx-post="/finanzas/calcular" hx-trigger="load, input changed delay:300ms, submit" hx-swap="none"
+      onsubmit="return false" autocomplete="off">
+  <div id="fin-error" aria-live="polite"></div>
+
+  <div class="row g-3">
+    <section class="col-lg-4" aria-labelledby="t-salario">
+      <div class="card h-100"><div class="card-body">
+        <h2 id="t-salario" class="h6 fw-semibold mb-3"><i class="bi bi-cash-stack me-1" aria-hidden="true"></i>Salario</h2>
+        <label for="f-bruto" class="form-label fw-semibold">Salario bruto mensual</label>
+        <div class="input-group mb-3">
+          <span class="input-group-text">₡</span>
+          <input type="text" inputmode="decimal" id="f-bruto" name="bruto" value="{{ v.bruto }}" class="form-control campo-datos" placeholder="0.00">
+        </div>
+        <div id="fin-salario"></div>
+      </div></div>
+    </section>
+
+    <section class="col-lg-4" aria-labelledby="t-aguinaldo">
+      <div class="card h-100"><div class="card-body">
+        <h2 id="t-aguinaldo" class="h6 fw-semibold mb-3"><i class="bi bi-gift me-1" aria-hidden="true"></i>Aguinaldo</h2>
+        <table class="table table-sm align-middle mb-2">
+          <thead><tr><th scope="col">Mes</th><th scope="col">Monto</th></tr></thead>
+          <tbody>
+            {% for mes in meses %}
+            <tr>
+              <th scope="row" class="fw-normal"><label for="f-mes{{ loop.index }}" class="mb-0">{{ mes }}</label></th>
+              <td><input type="text" hidden inputmode="decimal" id="f-mes{{ loop.index }}" name="mes{{ loop.index }}" value="{{ v['mes' ~ loop.index] }}"
+                         class="form-control form-control-sm campo-datos text-end" placeholder="0.00"><span>{{ (v['mes' ~ loop.index]) | colones}}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div id="fin-aguinaldo"></div>
+      </div></div>
+    </section>
+
+    <section class="col-lg-4" aria-labelledby="t-extras">
+      <div class="card h-100"><div class="card-body">
+        <h2 id="t-extras" class="h6 fw-semibold mb-3"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Extras</h2>
+        <div class="mb-3">
+          <label for="f-cantidad" class="form-label fw-semibold">Cantidad extras</label>
+          <div class="form-text">Quincenal</div>
+          <input type="number" inputmode="decimal" id="f-cantidad" name="cantidad" value="{{ v.cantidad }}" class="form-control campo-datos" placeholder="0">
+        </div>
+        <div class="mb-3">
+          <label for="f-precio" class="form-label fw-semibold">Precio extras</label>
+          <div class="input-group">
+            <span class="input-group-text">₡</span>
+            <input type="text" inputmode="decimal" id="f-precio" name="precio" value="{{ v.precio }}" class="form-control campo-datos" placeholder="0.00">
+          </div>
+        </div>
+        <div id="fin-extras"></div>
+      </div></div>
+    </section>
+  </div>
+</form>
+{% endblock %}

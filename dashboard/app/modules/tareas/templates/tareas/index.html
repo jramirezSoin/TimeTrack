@@ -11,10 +11,11 @@
       hx-on::after-request="if (event.detail.successful) this.reset()">
   <input type="text" name="titulo" class="form-control" placeholder="Nueva tarea…" maxlength="200"
          aria-label="Título de la tarea" required autocomplete="off">
-  <input type="text" name="incidente" class="form-control" placeholder="Incidente (opcional)…"
-         inputmode="numeric" maxlength="20" aria-label="Número de incidente" autocomplete="off">
+  <input type="text" name="incidente" class="form-control" placeholder="SC, SS o HU + número (opcional)"
+         maxlength="20" pattern="(?:[Ss][CcSs]|[Hh][Uu])?[0-9]+" title="SC, SS o HU seguido de números, p. ej. SS100001541"
+         aria-label="Identificador: SC (incidente), SS (solicitud de servicio) o HU (historia de usuario)" autocomplete="off">
   <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>Pegar nota</button>
-  <span id="creando" class="meta htmx-indicator">Creando… (si el incidente es nuevo, se crea su Bug en Azure)</span>
+  <span id="creando" class="meta htmx-indicator">Creando… (si es nuevo, se crea en Azure según su tipo)</span>
 </form>
 
 <div class="tablero-wrap">

@@ -6,11 +6,13 @@
 //  - Solo se cachean los estáticos. No se interceptan POST ni los fragmentos HTMX.
 //  - Sin servidor, las navegaciones muestran /offline.
 // Al cambiar la lista de precarga o las reglas, suba el número de CACHE.
-const CACHE = "timetrack-v3";
+const CACHE = "timetrack-v5";
 const PRECACHE = [
   "/offline",
   "/static/app.css",
   "/static/tareas.js",
+  "/static/focus.js",
+  "/static/notas.js",
   "/static/utilidades.js",
   "/static/vendor/bootstrap/bootstrap.min.css",
   "/static/vendor/bootstrap/bootstrap.bundle.min.js",

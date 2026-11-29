@@ -1,0 +1,35 @@
+
+
+
+{# Respuesta con paneles fuera de banda: htmx los coloca en los contenedores de index.html (hx-swap="none" en el formulario). #}
+<div id="fin-error" hx-swap-oob="true" aria-live="polite">
+  {% if error %}<div class="alert alert-warning py-2" role="alert"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ error }}</div>{% endif %}
+</div>
+
+{% if salario %}
+<div id="fin-salario" hx-swap-oob="true">
+  <dl class="fin-lista mb-0">
+    <div><dt>Salario bruto mensual</dt><dd>{{ salario.bruto|colones }}</dd></div>
+    <div><dt>Cargos CCSS (10.83%)</dt><dd>− {{ salario.ccss|colones }}</dd></div>
+    <div><dt>Renta ({{ salario.tasa * 100 }}%)</dt><dd>− {{ salario.renta|colones }}</dd></div>
+    <div class="fin-total"><dt>Salario neto mensual</dt><dd>{{ salario.neto|colones }}</dd></div>
+    <div class="fin-total"><dt>Salario neto quincenal</dt><dd>{{ salario.quincenal|colones }}</dd></div>
+  </dl>
+</div>
+
+<div id="fin-aguinaldo" hx-swap-oob="true">
+  <dl class="fin-lista mb-0">
+    <div class="fin-total"><dt>Total aguinaldo</dt><dd>{{ aguinaldo.total|colones }}</dd></div>
+  </dl>
+</div>
+
+<div id="fin-extras" hx-swap-oob="true">
+  <dl class="fin-lista mb-0">
+    <div><dt>Total extras</dt><dd>+ {{ extras.total_extras|colones }}</dd></div>
+    <div><dt>Bruto con extras</dt><dd>{{ (extras.bruto//2)|colones }}</dd></div>
+    <div><dt>Cargos CCSS (10.83%)</dt><dd>− {{ (extras.ccss//2)|colones }}</dd></div>
+    <div><dt>Renta ({{ extras.tasa * 100 }}%)</dt><dd>− {{ (extras.renta//2)|colones }}</dd></div>
+    <div class="fin-total"><dt>Salario neto con extras</dt><dd>{{ (extras.neto//2)|colones }}</dd></div>
+  </dl>
+</div>
+{% endif %}

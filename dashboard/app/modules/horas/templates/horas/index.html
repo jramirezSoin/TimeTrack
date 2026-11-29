@@ -7,20 +7,55 @@
 </div>
 {% set active = 'nuevo' %}{% include "horas/_tabs.html" %}
 
-<div class="card mb-4">
-  <div class="card-body">
-    <form hx-post="/horas/interpretar" hx-target="#resultado" hx-swap="innerHTML" hx-disabled-elt="find button">
-      <label for="prosa" class="form-label fw-semibold">Reporte</label>
-      <textarea id="prosa" name="prosa" rows="9" class="form-control" required autocomplete="off" aria-describedby="prosa-ayuda"
-        placeholder="29-10-2026&#10;Fuera de incidente, Soporte a errores en QA. 4&#10;100001273 revisión de diferencias contables en SINPE Móvil. 4"></textarea>
-      <div class="form-text" id="prosa-ayuda">
-        Una línea con la fecha (dd-mm-aaaa) abre cada día; cada actividad empieza con el incidente o con
-        «Fuera de incidente» y termina con sus horas. Cada día debe sumar 8&nbsp;h.
+<div class="row g-4">
+  <div class="col-lg-8 col-xl-9">
+    <div class="card mb-4">
+      <div class="card-body">
+        <form hx-post="/horas/interpretar" hx-target="#resultado" hx-swap="innerHTML" hx-disabled-elt="find button">
+          <label for="prosa" class="form-label fw-semibold">Reporte</label>
+          <textarea id="prosa" name="prosa" rows="9" class="form-control" required autocomplete="off" aria-describedby="prosa-ayuda"
+            placeholder="29-10-2026&#10;Fuera de incidente, Soporte a errores en QA. 4&#10;100001273 revisión de diferencias contables en SINPE Móvil. 4"></textarea>
+          <div class="form-text" id="prosa-ayuda">
+            Una línea con la fecha (dd-mm-aaaa) abre cada día; cada actividad empieza con el incidente o con
+            «Fuera de incidente» y termina con sus horas. Cada día debe sumar 8&nbsp;h.
+          </div>
+          <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-magic" aria-hidden="true"></i>Interpretar reporte</button>
+        </form>
       </div>
-      <button type="submit" class="btn btn-primary mt-3"><i class="bi bi-magic" aria-hidden="true"></i>Interpretar reporte</button>
-    </form>
-  </div>
-</div>
+    </div>
 
-<div id="resultado" aria-live="polite"></div>
+    <div id="resultado" aria-live="polite"></div>
+  </div>
+
+  <aside class="col-lg-4 col-xl-3" aria-label="Mis tareas">
+    <div id="panel-tareas" hx-get="/horas/panel-tareas" hx-trigger="load" hx-swap="outerHTML">
+      <p class="meta">Cargando tareas…</p>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Inserta el incidente/HU de la tarea en el reporte (en el cursor) y lo copia al portapapeles.
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('.panel-copiar');
+    if (!btn) return;
+    var inc = btn.dataset.incidente, ta = document.getElementById('prosa');
+    if (ta) {
+      var ini = ta.selectionStart, fin = ta.selectionEnd, texto = inc + ' ';
+      ta.setRangeText(texto, ini, fin, 'end');
+      ta.focus();
+    }
+    // El resultado se anuncia en la región aria-live (antes el fallo era silencioso).
+    var insertado = ta ? 'insertado en el reporte' : '';
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(inc).then(
+        function () { anunciar(inc + ' copiado' + (insertado ? ' e ' + insertado : '')); },
+        function () { anunciar(inc + (insertado ? ' ' + insertado + '; ' : ': ') + 'no se pudo copiar al portapapeles'); }
+      );
+    } else if (insertado) {
+      anunciar(inc + ' ' + insertado);
+    }
+  });
+</script>
 {% endblock %}

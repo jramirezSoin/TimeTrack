@@ -66,4 +66,7 @@ class TareasService:
         except ValueError:
             raise TareaError(f"Estado inválido: {estado!r}.") from None
         with self._lock:
-            return self.store().mover(id, nuevo)
+            store = self.store()
+            # Solo una tarea vinculada a Azure necesita el gateway (las locales no lo instancian).
+            gateway = self.azure if store.obtener(id).azure_id else None
+            return store.mover(id, nuevo, gateway=gateway)

@@ -12,7 +12,7 @@
                  style="--tilt: {{ [-2.2, 1.4, -0.8, 2.0, -1.5][t.id % 5] }}deg">
           <div class="postit-texto">{{ t.titulo }}</div>
           {% if t.incidente %}
-          <div class="postit-meta"><i class="bi bi-hash" aria-hidden="true"></i>{{ t.incidente }}{% if t.azure_id %} · Azure {{ t.azure_id }}{% endif %}</div>
+          <div class="postit-meta"><i class="bi bi-hash" aria-hidden="true"></i>{{ t.tipo.etiqueta }} · {{ t.incidente }}{% if t.azure_id %} · Azure {{ t.azure_id }}{% endif %}</div>
           {% endif %}
           <div class="postit-acciones">
             {% if estado.value != 'pendiente' %}

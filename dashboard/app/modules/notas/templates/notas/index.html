@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Notas · TimeTrack{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Notas</h1>
+  <p>Post-its libres: arrástrelos donde quiera, se guardan solos</p>
+</div>
+
+<form class="nota-nueva" hx-post="/notas/nueva" hx-target="#notas-tablero" hx-swap="outerHTML"
+      hx-disabled-elt="find button[type=submit]"
+      hx-on::after-request="if (event.detail.successful) this.querySelector('[name=texto]').value = ''" autocomplete="off">
+  <input type="text" name="texto" class="form-control" placeholder="Nueva nota…" maxlength="500"
+         aria-label="Texto de la nota" required>
+  <select name="color" class="form-select nota-select" aria-label="Color de la nota nueva">
+    {% for c in colores %}<option value="{{ c }}">{{ etiquetas[c] }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>Pegar nota</button>
+</form>
+
+{% include "notas/_tablero.html" %}
+{% endblock %}
+{% block scripts %}
+<script src="/static/notas.js" defer></script>
+{% endblock %}

@@ -68,7 +68,7 @@
         <input type="hidden" name="preview_id" value="{{ preview_id }}">
         {% for inc in preview.new_incidents %}
         <div class="mb-3">
-          <label for="titulo-{{ inc }}" class="form-label fw-semibold">El incidente {{ inc }} no existe en Azure. Título para crear el Bug:</label>
+          <label for="titulo-{{ inc }}" class="form-label fw-semibold">El incidente {{ inc }} no existe en Azure. Título para crearlo ({{ "como User Story" if inc.upper().startswith("HU") else "como Bug" }}):</label>
           <input type="text" id="titulo-{{ inc }}" name="titulo__{{ inc }}" class="form-control" required autocomplete="off">
         </div>
         {% endfor %}

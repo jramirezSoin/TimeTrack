@@ -12,6 +12,8 @@ from dashboard.app.main import create_app
 from dashboard.app.modules import horas
 from dashboard.app.modules.horas import router as horas_router
 from dashboard.app.modules.horas.service import HorasService
+from dashboard.app.modules.tareas import router as tareas_router
+from dashboard.app.modules.tareas.service import TareasService
 from timetrack.agent import ExtraccionError
 from timetrack.models import Plan
 
@@ -36,7 +38,7 @@ class FakeAzure:
     def find_incident(self, inc):
         return self.existentes.get(inc)
 
-    def create_bug(self, titulo, iteration):
+    def create_work_item(self, titulo, iteration, tipo=None):
         self.bugs.append(titulo)
         return 1
 
@@ -120,7 +122,15 @@ class DashboardTests(unittest.TestCase):
         r = self.client.get("/")
         self.assertEqual(r.status_code, 200)
         self.assertIn("Reporte de horas", r.text)
-        self.assertIn("Aún no hay envíos registrados.", r.text)
+        self.assertNotIn("Aún no hay envíos registrados.", r.text)  # las tarjetas ya no llevan texto de resumen
+
+    def test_menu_agrupa_modulos_en_trabajo_y_personal(self):
+        html = self.client.get("/").text
+        nav = html[html.index('<nav class="navbar'):html.index("</nav>")]
+        self.assertIn("Trabajo", nav)
+        self.assertIn("Personal", nav)
+        self.assertLess(nav.index("Trabajo"), nav.index('href="/horas/"'))
+        self.assertLess(nav.index('href="/horas/"'), nav.index("Personal"))
 
     def test_tema_claro_oscuro_e_iconos_locales(self):
         home = self.client.get("/").text
@@ -209,7 +219,7 @@ class DashboardTests(unittest.TestCase):
         html, pid = self.interpretar()
         self.assertIn("titulo__100001273", html)
         sin = self.post("/horas/enviar", {"preview_id": pid}).text
-        self.assertIn("Falta el título del Bug", sin)
+        self.assertIn("Falta el título para crear en Azure", sin)
         self.assertEqual(self.azure.bugs, [])
         con = self.esperar(self.post("/horas/enviar",
                                      {"preview_id": pid, "titulo__100001273": "Falla SINPE"}).text)
@@ -256,7 +266,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("azure", h)
         self.assertIn("2026-10-29", h)
         self.assertIn("100001273", h)
-        self.assertIn("2 actividad(es) en Azure, 1 día(s) en SIGES", self.client.get("/").text)
+        self.assertIn("2 actividad(es) en Azure, 1 día(s) en SIGES", "\n".join(horas_router.service.summary()))
 
     def test_historial_calendario_agrupa_por_dia_y_valida_parametros(self):
         from dashboard.app.modules.horas.service import _calendario
@@ -290,6 +300,67 @@ class DashboardTests(unittest.TestCase):
         cal = _calendario([pasado], None, None)                            # el mes actual está vacío
         self.assertEqual((cal["mes"], cal["detalle"]["iso"]), ("2020-03", "2020-03-15"))
         self.assertEqual(_calendario([], None, None)["mes"], f"{hoy:%Y-%m}")   # sin ledger: el mes actual
+
+
+class _AzureTareas:
+    def find_incident(self, inc):
+        return None
+
+    def create_work_item(self, titulo, iteration, tipo=None):
+        return 321
+
+    def update_state(self, azure_id, state, dev_date=None):
+        pass
+
+
+class PanelTareasTests(unittest.TestCase):
+    """Panel lateral de tareas abiertas en «Nuevo reporte» (servicio temporal; no toca data/)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        d = Path(self.tmp.name)
+        self._orig = tareas_router.service
+        self.tareas = TareasService(
+            store_path=d / "tareas.json", catalog_path=d / "catalog.json", azure_factory=_AzureTareas)
+        tareas_router.service = self.tareas
+        self.client = TestClient(create_app(modules=[horas.module]), base_url="http://localhost")
+
+    def tearDown(self):
+        tareas_router.service = self._orig
+        self.tmp.cleanup()
+
+    def test_index_reserva_el_panel_lateral(self):
+        r = self.client.get("/horas/")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('hx-get="/horas/panel-tareas"', r.text)
+        self.assertIn('aria-label="Mis tareas"', r.text)
+
+    def test_panel_lista_abiertas_con_incidente_y_sin_cerradas(self):
+        self.tareas.nueva("Revisar SINPE", "100001273")
+        self.tareas.nueva("Soporte a QA")
+        cerrada = self.tareas.nueva("Tarea vieja", "100009999")
+        self.tareas.mover(cerrada.id, "cerrada")
+        en_proceso = self.tareas.nueva("Ajuste de cierre", "100005555")
+        self.tareas.mover(en_proceso.id, "en_proceso")
+
+        r = self.client.get("/horas/panel-tareas")
+        self.assertEqual(r.status_code, 200)
+        for esperado in ("Pendientes", "En proceso", "Entregadas", "Revisar SINPE", 'data-incidente="100001273"',
+                         "Ajuste de cierre", 'data-incidente="100005555"', "Soporte a QA", "Fuera de incidente"):
+            self.assertIn(esperado, r.text)
+        self.assertNotIn("Tarea vieja", r.text)
+        self.assertNotIn("100009999", r.text)
+
+    def test_panel_vacio(self):
+        r = self.client.get("/horas/panel-tareas")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Sin tareas", r.text)
+
+    def test_panel_no_rompe_si_falla_el_almacen(self):
+        (Path(self.tmp.name) / "tareas.json").write_text("{corrupto", encoding="utf-8")
+        r = self.client.get("/horas/panel-tareas")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("No se pudieron cargar las tareas", r.text)
 
 
 if __name__ == "__main__":

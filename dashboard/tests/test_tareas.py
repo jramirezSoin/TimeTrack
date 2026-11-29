@@ -17,15 +17,24 @@ class FakeAzure:
         self.existentes = existentes or {}
         self.falla = falla
         self.bugs = []
+        self.tipos = []
+        self.estados = []          # (azure_id, state, dev_date)
+        self.falla_estado = False
 
     def find_incident(self, inc):
         if self.falla:
             raise RuntimeError("Azure caído")
         return self.existentes.get(inc)
 
-    def create_bug(self, titulo, iteration):
+    def create_work_item(self, titulo, iteration, tipo=None):
         self.bugs.append(titulo)
+        self.tipos.append(tipo)
         return 321
+
+    def update_state(self, azure_id, state, dev_date=None):
+        if self.falla_estado:
+            raise RuntimeError("Azure caído")
+        self.estados.append((azure_id, state, dev_date))
 
 
 class TareasDashboardTests(unittest.TestCase):
@@ -59,7 +68,7 @@ class TareasDashboardTests(unittest.TestCase):
         r = self.client.get("/")
         self.assertEqual(r.status_code, 200)
         self.assertIn('href="/tareas/"', r.text)
-        self.assertIn("0 pendiente(s)", r.text)
+        self.assertIn("0 pendiente(s)", "\n".join(tareas_router.service.summary()))  # ya no se pinta en la portada
 
     def test_pagina_vacia_muestra_columnas_y_basurero(self):
         r = self.client.get("/tareas/")
@@ -118,6 +127,37 @@ class TareasDashboardTests(unittest.TestCase):
         self.assertNotIn("Cerrame", r.text)
         self.assertNotIn("Cerrame", self.client.get("/tareas/").text)
         self.assertEqual(self.estado_de(1), Estado.CERRADA)
+
+    def test_mover_un_bug_actualiza_su_estado_en_azure(self):
+        self.nueva("Falla", "SS100001541")
+        for col in ("en_proceso", "entregada", "cerrada"):
+            self.post("/tareas/1/mover", {"estado": col})
+        self.assertEqual(self.azure.estados, [(321, "Development", None), (321, "Fixed", None), (321, "Closed", None)])
+
+    def test_historia_pasa_a_testing_con_fecha_y_al_cerrar_no_cambia_azure(self):
+        import re
+        self.nueva("Historia", "HU217241")
+        self.post("/tareas/1/mover", {"estado": "entregada"})
+        (azure_id, estado, fecha), = self.azure.estados
+        self.assertEqual((azure_id, estado), (321, "Testing"))
+        self.assertRegex(fecha, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.post("/tareas/1/mover", {"estado": "cerrada"})
+        self.assertEqual(len(self.azure.estados), 1)           # cerrar una HU no toca Azure
+        self.assertEqual(self.estado_de(1), Estado.CERRADA)    # pero sí se cierra localmente
+
+    def test_tarea_sin_incidente_no_llama_a_azure(self):
+        self.nueva("Local")
+        self.post("/tareas/1/mover", {"estado": "en_proceso"})
+        self.assertEqual(self.azure.estados, [])
+        self.assertEqual(self.estado_de(1), Estado.EN_PROCESO)
+
+    def test_si_azure_falla_la_tarea_no_se_mueve_y_se_avisa(self):
+        self.nueva("Falla", "SC200129882")
+        self.azure.falla_estado = True
+        r = self.post("/tareas/1/mover", {"estado": "en_proceso"})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("No se pudo actualizar el estado en Azure", r.text)
+        self.assertEqual(self.estado_de(1), Estado.PENDIENTE)
 
     def test_estado_o_id_invalido_no_cambia_nada(self):
         self.nueva("A")

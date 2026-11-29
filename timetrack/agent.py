@@ -26,8 +26,10 @@ Para cada actividad devuelve:
 - descripcion: el texto de la actividad, copiado literalmente. Sin el número de incidente \
 del inicio, sin las horas del final y sin la marca "Fuera de incidente". No resumas ni \
 reescribas ni corrijas.
-- incidente: el número de incidente o la HU si la actividad empieza con uno (p. ej. 100001273  ej. HU217174). \
-Si empieza con "Fuera de incidente" o no trae número, poner 'DEV - Tareas fuera de incidentes'.
+- incidente: el identificador si la actividad empieza con uno: un incidente (SC200129882), una solicitud de \
+servicio (SS100001541), una historia de usuario (HU217174) o un número sin prefijo (100001273). Cópialo tal \
+cual, con su prefijo. \
+Si empieza con "Fuera de incidente" o no trae número, null.
 - horas: las horas indicadas para esa actividad (normalmente un número al final de la \
 línea). Si no están escritas, null. Nunca calcules, repartas ni estimes horas.
 

@@ -26,7 +26,7 @@ class FakeAzure:
     def find_incident(self, inc):
         return self.existentes.get(inc)
 
-    def create_bug(self, titulo, iteration):
+    def create_work_item(self, titulo, iteration, tipo=None):
         self.bugs.append(titulo)
         return 1
 

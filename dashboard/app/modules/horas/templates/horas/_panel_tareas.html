@@ -1,0 +1,32 @@
+<div id="panel-tareas" class="panel-tareas" hx-get="/horas/panel-tareas" hx-trigger="focus from:window" hx-swap="outerHTML">
+  <h2 class="section-label"><span><i class="bi bi-list-task" aria-hidden="true"></i>Mis tareas</span></h2>
+  {% if error %}
+  <p class="meta"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>No se pudieron cargar las tareas: {{ error }}</p>
+  {% else %}
+  {% for estado, titulo, icono in columnas %}
+  <section class="panel-grupo columna-{{ estado.value }}" aria-label="{{ titulo }}">
+    <h3 class="panel-grupo-titulo"><i class="bi {{ icono }}" aria-hidden="true"></i>{{ titulo }}<span class="columna-n">{{ tablero[estado]|length }}</span></h3>
+    <ul class="panel-lista">
+      {% for t in tablero[estado] %}
+      <li class="panel-item">
+        <div class="panel-item-texto">{{ t.titulo }}</div>
+        <div class="panel-item-pie">
+          {% if t.incidente %}
+          <button type="button" class="panel-copiar dato" data-incidente="{{ t.incidente }}"
+                  title="Insertar {{ t.incidente }} en el reporte y copiarlo" aria-label="Insertar el incidente {{ t.incidente }} en el reporte y copiarlo">
+            <i class="bi bi-clipboard" aria-hidden="true"></i>{{ t.incidente }}
+          </button>
+          {% if t.azure_id %}<span class="meta">Azure {{ t.azure_id }}</span>{% endif %}
+          {% else %}
+          <span class="meta">Fuera de incidente</span>
+          {% endif %}
+        </div>
+      </li>
+      {% else %}
+      <li class="meta panel-vacio">Sin tareas</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+  {% endif %}
+</div>

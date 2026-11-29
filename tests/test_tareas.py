@@ -6,7 +6,8 @@ from datetime import date
 from pathlib import Path
 
 from timetrack.catalog import Catalog
-from timetrack.tareas import Estado, TareaError, TaskStore, semana_de
+from timetrack.tareas import Estado, TareaError, TaskStore, estado_azure, semana_de
+from timetrack.tipos import Tipo
 from timetrack import tareas_cli
 
 
@@ -16,6 +17,9 @@ class FakeGateway:
         self.falla = falla
         self.busquedas = 0
         self.creados = []
+        self.tipos = []
+        self.estados = []          # (azure_id, state, dev_date)
+        self.falla_estado = False
 
     def find_incident(self, incidente):
         self.busquedas += 1
@@ -23,9 +27,15 @@ class FakeGateway:
             raise RuntimeError("Azure caído")
         return self.existentes.get(incidente)
 
-    def create_bug(self, titulo, iteration):
+    def create_work_item(self, titulo, iteration, tipo=None):
         self.creados.append((titulo, iteration))
+        self.tipos.append(tipo)
         return 555
+
+    def update_state(self, azure_id, state, dev_date=None):
+        if self.falla_estado:
+            raise RuntimeError("Azure caído")
+        self.estados.append((azure_id, state, dev_date))
 
 
 def no_preguntar(_):
@@ -62,6 +72,65 @@ class TareasTests(unittest.TestCase):
         self.assertEqual(t.azure_id, 555)
         self.assertEqual(gw.creados, [("777 - Falla X", "Sprint 1")])  # título de la tarea, sin preguntar
         self.assertEqual(Catalog(self.dir / "catalog.json").get_incident("777")["azure_id"], 555)
+
+    def test_el_prefijo_decide_el_tipo_del_work_item(self):
+        gw = FakeGateway()
+        casos = [("SC200129882", "Bug"), ("SS100001541", "Bug"), ("HU217241", "User Story"), ("100001273", "Bug")]
+        for inc, esperado in casos:
+            t = self.store.crear("Algo " + inc, incidente=inc, catalog=self.cat, gateway=gw)
+            self.assertEqual(t.tipo.work_item_type, esperado, inc)
+        self.assertEqual([x.work_item_type for x in gw.tipos], [e for _, e in casos])
+        self.assertEqual(gw.creados[2][0], "Algo HU217241")   # ya lleva el número: no se antepone otra vez
+
+    def test_prefijo_en_minusculas_se_normaliza(self):
+        t = self.store.crear("Algo", incidente=" hu217241 ", catalog=self.cat, gateway=FakeGateway())
+        self.assertEqual(t.incidente, "HU217241")
+
+    def test_identificador_invalido_es_error_claro_y_no_guarda(self):
+        with self.assertRaises(TareaError) as cm:
+            self.store.crear("Algo", incidente="XX123", catalog=self.cat, gateway=FakeGateway())
+        self.assertIn("SC, SS o HU", str(cm.exception))
+        self.assertEqual(self.store.listar(), [])
+
+    def test_tabla_de_estados_de_azure(self):
+        esperado = {Estado.PENDIENTE: ("New", "New"), Estado.EN_PROCESO: ("Development", "Development"),
+                    Estado.ENTREGADA: ("Fixed", "Testing"), Estado.CERRADA: ("Closed", None)}
+        for estado, (bug, historia) in esperado.items():
+            self.assertEqual(estado_azure(Tipo.INCIDENTE, estado), bug)
+            self.assertEqual(estado_azure(Tipo.SOLICITUD, estado), bug)
+            self.assertEqual(estado_azure(Tipo.HISTORIA, estado), historia)
+
+    def _con_azure(self, incidente):
+        gw = FakeGateway()
+        t = self.store.crear("Algo", incidente=incidente, catalog=self.cat, gateway=gw)
+        return t, gw
+
+    def test_mover_sincroniza_azure_solo_cuando_cambia_y_hay_work_item(self):
+        t, gw = self._con_azure("SC200129882")
+        self.store.mover(t.id, Estado.PENDIENTE, gateway=gw)          # misma columna: nada
+        self.store.mover(t.id, Estado.ENTREGADA, gateway=gw)
+        self.assertEqual(gw.estados, [(555, "Fixed", None)])
+        local = self.store.crear("Local")
+        self.store.mover(local.id, Estado.EN_PROCESO, gateway=gw)     # sin work item: nada
+        self.store.mover(t.id, Estado.EN_PROCESO)                     # sin gateway: solo local
+        self.assertEqual(len(gw.estados), 1)
+
+    def test_historia_a_testing_lleva_dev_date_y_cerrada_no_llama(self):
+        t, gw = self._con_azure("HU217241")
+        self.store.mover(t.id, Estado.ENTREGADA, gateway=gw)
+        (_, estado, fecha), = gw.estados
+        self.assertEqual(estado, "Testing")
+        self.assertRegex(fecha, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.store.mover(t.id, Estado.CERRADA, gateway=gw)
+        self.assertEqual(len(gw.estados), 1)
+        self.assertEqual(self.store.obtener(t.id).estado, Estado.CERRADA)
+
+    def test_si_azure_falla_al_mover_no_cambia_nada(self):
+        t, gw = self._con_azure("SS100001541")
+        gw.falla_estado = True
+        with self.assertRaises(TareaError):
+            self.store.mover(t.id, Estado.EN_PROCESO, gateway=gw)
+        self.assertEqual(TaskStore(self.path).obtener(t.id).estado, Estado.PENDIENTE)
 
     def test_incidente_existente_en_azure_no_crea_bug(self):
         gw = FakeGateway(existentes={"888": 99})
